@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knowledge Graph Explorer</title>
+<style>body{margin:0;font-family:system-ui;background:#0b1020;color:#e8ecf8}header{padding:16px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+input{flex:1;min-width:200px;padding:10px 14px;border-radius:10px;border:1px solid #2a3358;background:#121a33;color:#fff}
+canvas{display:block;width:100%;height:calc(100vh - 150px)}#info{padding:0 20px 16px;color:#9fb0d8}</style></head>
+<body><header><strong>Knowledge Graph Explorer</strong><input id="q" placeholder="Search notes (TF-IDF)..."></header>
+<canvas id="graph"></canvas><div id="info">Drag nodes. Scroll to zoom. Click a node to see backlinks.</div>
+<script type="module">
+import { parseNote, buildGraph, TfIdfIndex, createLayout } from "../src/index.js";
+import { sampleNotes } from "../examples/notes.js";
+const notes = sampleNotes.map(([id,text]) => parseNote(id,text));
+const graph = buildGraph(notes);
+const index = new TfIdfIndex(notes);
+const canvas = document.getElementById("graph"), ctx = canvas.getContext("2d");
+let layout, drag = null, scale = 1, highlighted = new Set();
+function resize(){ canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
+  layout = createLayout(graph.nodes, graph.edges, { width: canvas.width, height: canvas.height }); }
+resize(); addEventListener("resize", resize);
+function draw(){
+  const energy = layout.step();
+  ctx.clearRect(0,0,canvas.width,canvas.height); ctx.save();
+  ctx.translate(canvas.width/2,canvas.height/2); ctx.scale(scale,scale); ctx.translate(-canvas.width/2,-canvas.height/2);
+  const byId = new Map(layout.nodes().map(n=>[n.id,n]));
+  ctx.strokeStyle = "rgba(140,160,220,.45)";
+  for (const e of layout.edges){ const a=byId.get(e.source),b=byId.get(e.target);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+  for (const n of layout.nodes()){
+    const r = 8 + n.degree * 3;
+    ctx.beginPath(); ctx.arc(n.x,n.y,r,0,Math.PI*2);
+    ctx.fillStyle = highlighted.has(n.id) ? "#ffb020" : "#4f7cff"; ctx.fill();
+    ctx.fillStyle = "#e8ecf8"; ctx.font = "13px system-ui"; ctx.textAlign = "center";
+    ctx.fillText(n.title, n.x, n.y - r - 6);
+  }
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+draw();
+function pick(event){ const rect = canvas.getBoundingClientRect();
+  const x = (event.clientX-rect.left-canvas.width/2)/scale+canvas.width/2;
+  const y = (event.clientY-rect.top-canvas.height/2)/scale+canvas.height/2;
+  return layout.nodes().find(n => Math.hypot(n.x-x,n.y-y) < 16 + n.degree*3); }
+canvas.addEventListener("pointerdown", e => { drag = pick(e);
+  if (drag) document.getElementById("info").textContent =
+    drag.title + " — backlinks: " + (graph.backlinks.get(drag.id).join(", ") || "none"); });
+canvas.addEventListener("pointermove", e => { if (!drag) return;
+  const rect = canvas.getBoundingClientRect();
+  drag.x = (e.clientX-rect.left-canvas.width/2)/scale+canvas.width/2;
+  drag.y = (e.clientY-rect.top-canvas.height/2)/scale+canvas.height/2; drag.vx = drag.vy = 0; });
+addEventListener("pointerup", () => drag = null);
+canvas.addEventListener("wheel", e => { e.preventDefault();
+  scale = Math.min(2.5, Math.max(0.4, scale * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive:false });
+document.getElementById("q").addEventListener("input", e => {
+  highlighted = new Set(index.search(e.target.value).map(r => r.id)); });
+</script></body></html>

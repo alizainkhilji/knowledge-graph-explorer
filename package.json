@@ -1,0 +1,13 @@
+{
+  "name": "knowledge-graph-explorer",
+  "version": "1.0.0",
+  "description": "Turn a folder of Markdown notes into an interactive knowledge graph with TF-IDF search and a force-directed layout engine written from scratch",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test",
+    "demo": "node examples/demo.js"
+  },
+  "license": "MIT",
+  "author": "Ali Zain"
+}

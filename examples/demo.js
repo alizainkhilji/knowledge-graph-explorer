@@ -1,0 +1,12 @@
+import { parseNote, buildGraph, pageRank, shortestPath, TfIdfIndex, createLayout } from "../src/index.js";
+import { sampleNotes } from "./notes.js";
+const notes = sampleNotes.map(([id, text]) => parseNote(id, text));
+const graph = buildGraph(notes);
+console.log("Nodes:", graph.nodes.length, "Edges:", graph.edges.length, "Unresolved:", graph.unresolved.length);
+console.log("PageRank:", pageRank(graph).map(r => `${r.id}=${r.score.toFixed(3)}`).join(" "));
+console.log("Path javascript -> search:", shortestPath(graph, "javascript", "search")?.join(" -> "));
+const index = new TfIdfIndex(notes);
+console.log("Search 'server backend':", index.search("server backend").map(r => `${r.id} (${r.score.toFixed(3)})`).join(", "));
+const layout = createLayout(graph.nodes, graph.edges);
+const placed = layout.run(300);
+console.log("Layout settled:", placed.map(n => `${n.id}@(${Math.round(n.x)},${Math.round(n.y)})`).join(" "));
